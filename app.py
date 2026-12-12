@@ -17,28 +17,31 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    #MainMenu {visibility: hidden;}
-    header {visibility: hidden;}
-    footer {visibility: hidden;}
-    html, body, .stApp {
+    #MainMenu, header, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    html, body, .stApp, [data-testid="stAppViewContainer"] {
         overflow: hidden !important;
-        height: 100vh !important;
+        height: 100dvh !important;
+        width: 100vw !important;
         margin: 0 !important;
         padding: 0 !important;
-        background: #050714 !important;
+        background: #040612 !important;
     }
-    .block-container {
+    .block-container, [data-testid="stVerticalBlock"], .element-container, .stComponentFrame {
         padding: 0 !important;
         margin: 0 !important;
         max-width: 100% !important;
-        height: 100vh !important;
+        width: 100vw !important;
+        height: 100dvh !important;
         overflow: hidden !important;
     }
     iframe {
-        display: block;
-        border: none;
+        display: block !important;
+        border: none !important;
         width: 100vw !important;
-        height: 100vh !important;
+        height: 100dvh !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -131,7 +134,7 @@ html_code = f"""
 <html lang="th">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Prompt:wght@300;400;600;700&display=swap');
 
@@ -141,16 +144,17 @@ html_code = f"""
     --neon-purple: #b026ff;
     --neon-white: #ffffff;
     --neon-gold: #ffd000;
-    --glass: rgba(10, 14, 34, 0.72);
+    --deck-glass: rgba(8, 12, 28, 0.28);
+    --deck-glass-strong: rgba(8, 12, 28, 0.42);
   }}
 
-  * {{ box-sizing: border-box; margin: 0; padding: 0; user-select: none; }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }}
 
   html, body {{
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
-    background: #050714;
+    background: #040612;
     color: var(--neon-white);
     font-family: 'Prompt', sans-serif;
   }}
@@ -159,7 +163,7 @@ html_code = f"""
     position: fixed;
     inset: 0;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     z-index: 0;
     pointer-events: none;
   }}
@@ -169,15 +173,15 @@ html_code = f"""
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%) scale(1);
-    width: min(56vw, 440px);
-    height: min(56vw, 440px);
+    width: min(62vw, 460px);
+    height: min(62vw, 460px);
     z-index: 1;
     pointer-events: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    opacity: 0.24;
-    filter: drop-shadow(0 0 28px rgba(0, 217, 255, 0.55)) drop-shadow(0 0 42px rgba(176, 38, 255, 0.4));
+    opacity: 0.30;
+    filter: drop-shadow(0 0 26px rgba(0, 217, 255, 0.55)) drop-shadow(0 0 40px rgba(255, 42, 95, 0.35));
   }}
 
   #logo-backdrop img, #logo-backdrop svg {{
@@ -191,11 +195,11 @@ html_code = f"""
     position: relative;
     z-index: 2;
     width: 100vw;
-    height: 100vh;
-    padding: 12px 16px;
+    height: 100dvh;
+    padding: 10px 12px;
     display: grid;
     grid-template-rows: auto 1fr auto;
-    gap: 10px;
+    gap: 8px;
     overflow: hidden;
   }}
 
@@ -203,34 +207,36 @@ html_code = f"""
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 8px 16px;
+    gap: 8px;
+    padding: 7px 12px;
     border-radius: 16px;
-    background: var(--glass);
-    backdrop-filter: blur(14px);
+    background: var(--deck-glass);
+    backdrop-filter: blur(4px);
     border: 1px solid rgba(0, 217, 255, 0.45);
-    box-shadow: 0 0 20px rgba(176, 38, 255, 0.25);
+    box-shadow: 0 0 18px rgba(176, 38, 255, 0.25);
+    min-width: 0;
   }}
 
   .title-group {{
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
+    flex: 1;
   }}
 
   .mini-logo-slot {{
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     border: 2px solid var(--neon-gold);
-    box-shadow: 0 0 12px var(--neon-gold), 0 0 20px var(--neon-purple);
+    box-shadow: 0 0 12px var(--neon-gold), 0 0 18px var(--neon-purple);
     overflow: hidden;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.6);
+    background: rgba(0, 0, 0, 0.35);
   }}
 
   .mini-logo-slot img, .mini-logo-slot svg {{
@@ -240,7 +246,7 @@ html_code = f"""
   }}
 
   .app-title {{
-    font-size: clamp(0.95rem, 2vw, 1.35rem);
+    font-size: clamp(0.84rem, 2.2vw, 1.25rem);
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
@@ -248,41 +254,51 @@ html_code = f"""
     background: linear-gradient(90deg, #ffffff 0%, #00d9ff 28%, #b026ff 55%, #ff2a5f 78%, #ffd000 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 10px rgba(0, 217, 255, 0.45));
+    filter: drop-shadow(0 0 10px rgba(0, 217, 255, 0.5));
   }}
 
   .topic-nav {{
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 62vw;
+    padding-bottom: 1px;
   }}
+  .topic-nav::-webkit-scrollbar {{ display: none; }}
 
   .topic-btn {{
-    position: relative;
-    padding: 7px 14px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: rgba(15, 20, 48, 0.85);
+    flex-shrink: 0;
+    padding: 6px 11px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(12, 18, 42, 0.42);
     color: var(--neon-white);
     font-family: 'Prompt', sans-serif;
-    font-size: 0.82rem;
+    font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, border-color 0.22s ease;
   }}
 
   .topic-btn:hover {{
-    transform: translateY(-2px) scale(1.05);
+    transform: translateY(-2px) scale(1.04);
     border-color: var(--neon-blue);
-    box-shadow: 0 0 14px rgba(0, 217, 255, 0.55);
+    box-shadow: 0 0 12px rgba(0, 217, 255, 0.55);
   }}
 
   .topic-btn.active {{
-    transform: scale(1.06);
+    transform: scale(1.05);
     border-color: var(--neon-gold);
-    background: linear-gradient(135deg, rgba(255, 42, 95, 0.35), rgba(176, 38, 255, 0.4), rgba(0, 217, 255, 0.35));
-    box-shadow: 0 0 16px rgba(255, 208, 0, 0.55), 0 0 24px rgba(176, 38, 255, 0.45);
+    background: linear-gradient(135deg, rgba(255, 42, 95, 0.42), rgba(176, 38, 255, 0.45), rgba(0, 217, 255, 0.42));
+    box-shadow: 0 0 14px rgba(255, 208, 0, 0.6);
+  }}
+
+  .fs-btn {{
+    border-color: var(--neon-gold) !important;
+    color: var(--neon-gold) !important;
+    background: rgba(255, 208, 0, 0.14) !important;
   }}
 
   .center-stage {{
@@ -291,64 +307,70 @@ html_code = f"""
     height: 100%;
     min-height: 0;
     display: grid;
-    grid-template-columns: 190px 1fr;
-    gap: 14px;
+    grid-template-columns: 168px 1fr;
+    gap: 10px;
     align-items: center;
     overflow: hidden;
   }}
 
-  @media (max-width: 760px) {{
+  @media (max-width: 720px) {{
     .center-stage {{
       grid-template-columns: 1fr;
       grid-template-rows: auto 1fr;
+      gap: 8px;
     }}
     .deck-logo-card {{
       flex-direction: row !important;
-      height: 76px !important;
-      padding: 8px 14px !important;
+      height: 62px !important;
+      max-height: 62px !important;
+      width: 100% !important;
+      padding: 6px 12px !important;
       justify-content: flex-start !important;
-      gap: 14px !important;
+      gap: 12px !important;
     }}
     .deck-logo-ring {{
-      width: 56px !important;
-      height: 56px !important;
+      width: 46px !important;
+      height: 46px !important;
+      padding: 2.5px !important;
     }}
+    .topic-nav {{ max-width: 56vw; }}
   }}
 
   .deck-logo-card {{
-    height: 82%;
-    max-height: 300px;
-    border-radius: 20px;
-    background: var(--glass);
-    backdrop-filter: blur(14px);
+    height: 84%;
+    max-height: 280px;
+    border-radius: 18px;
+    background: var(--deck-glass);
+    backdrop-filter: blur(3px);
     border: 1.5px solid rgba(255, 208, 0, 0.55);
-    box-shadow: 0 0 24px rgba(0, 217, 255, 0.3), inset 0 0 18px rgba(176, 38, 255, 0.25);
+    box-shadow: 0 0 20px rgba(0, 217, 255, 0.25), inset 0 0 14px rgba(176, 38, 255, 0.2);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 12px;
+    gap: 8px;
+    padding: 10px;
   }}
 
   .deck-logo-ring {{
-    width: 112px;
-    height: 112px;
+    width: 98px;
+    height: 98px;
     border-radius: 50%;
-    padding: 4px;
+    padding: 3.5px;
     background: linear-gradient(135deg, var(--neon-red), var(--neon-purple), var(--neon-blue), var(--neon-gold));
-    box-shadow: 0 0 22px rgba(0, 217, 255, 0.65), 0 0 32px rgba(255, 42, 95, 0.45);
+    box-shadow: 0 0 20px rgba(0, 217, 255, 0.65), 0 0 28px rgba(255, 42, 95, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
     transition: transform 0.08s linear;
+    flex-shrink: 0;
   }}
 
   .deck-logo-inner {{
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    background: #06091a;
+    background: rgba(6, 9, 24, 0.55);
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -363,10 +385,10 @@ html_code = f"""
 
   .deck-logo-label {{
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     letter-spacing: 1px;
     color: var(--neon-gold);
-    text-shadow: 0 0 8px rgba(255, 208, 0, 0.7);
+    text-shadow: 0 0 8px rgba(255, 208, 0, 0.75);
   }}
 
   .spectrum-panel {{
@@ -374,11 +396,11 @@ html_code = f"""
     width: 100%;
     height: 100%;
     min-height: 0;
-    border-radius: 20px;
-    background: rgba(6, 9, 24, 0.68);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(0, 217, 255, 0.45);
-    box-shadow: 0 0 28px rgba(176, 38, 255, 0.28), inset 0 0 26px rgba(0, 0, 0, 0.75);
+    border-radius: 18px;
+    background: rgba(4, 7, 18, 0.16);
+    backdrop-filter: blur(1px);
+    border: 1px solid rgba(0, 217, 255, 0.42);
+    box-shadow: 0 0 22px rgba(176, 38, 255, 0.22), inset 0 0 18px rgba(0, 217, 255, 0.08);
     overflow: hidden;
   }}
 
@@ -390,20 +412,23 @@ html_code = f"""
 
   .viz-switch-floating {{
     position: absolute;
-    top: 10px;
-    right: 12px;
+    top: 8px;
+    right: 8px;
     display: flex;
-    gap: 6px;
+    gap: 5px;
     z-index: 3;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }}
 
   .mini-chip {{
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: rgba(10, 14, 36, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(10, 14, 36, 0.45);
+    backdrop-filter: blur(4px);
     color: var(--neon-white);
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     cursor: pointer;
     transition: 0.18s;
   }}
@@ -417,21 +442,21 @@ html_code = f"""
   .pop-drawer {{
     position: fixed;
     left: 50%;
-    bottom: 92px;
+    bottom: 84px;
     transform: translate(-50%, 24px) scale(0.86);
-    width: min(92vw, 720px);
-    max-height: 54vh;
+    width: min(94vw, 720px);
+    max-height: 56dvh;
     z-index: 20;
     opacity: 0;
     pointer-events: none;
-    border-radius: 22px;
-    background: rgba(9, 13, 32, 0.92);
-    backdrop-filter: blur(18px);
+    border-radius: 20px;
+    background: var(--deck-glass-strong);
+    backdrop-filter: blur(10px);
     border: 1.5px solid var(--neon-purple);
-    box-shadow: 0 0 35px rgba(176, 38, 255, 0.55), 0 0 55px rgba(0, 217, 255, 0.35);
-    padding: 16px 18px;
+    box-shadow: 0 0 32px rgba(176, 38, 255, 0.5), 0 0 48px rgba(0, 217, 255, 0.3);
+    padding: 14px 16px;
     overflow-y: auto;
-    transition: transform 0.34s cubic-bezier(0.22, 1.38, 0.36, 1), opacity 0.22s ease;
+    transition: transform 0.32s cubic-bezier(0.22, 1.38, 0.36, 1), opacity 0.2s ease;
   }}
 
   .pop-drawer.open {{
@@ -444,25 +469,25 @@ html_code = f"""
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 10px;
-    margin-bottom: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
   }}
 
   .drawer-title {{
     font-weight: 700;
-    font-size: 0.98rem;
+    font-size: 0.94rem;
     background: linear-gradient(90deg, var(--neon-blue), var(--neon-gold), var(--neon-red));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }}
 
   .close-drawer-btn {{
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     border: 1px solid var(--neon-red);
-    background: rgba(255, 42, 95, 0.2);
+    background: rgba(255, 42, 95, 0.28);
     color: #fff;
     font-weight: 700;
     cursor: pointer;
@@ -471,7 +496,7 @@ html_code = f"""
     .dsp-grid {{
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    gap: 8px;
   }}
 
   @media (max-width: 600px) {{
@@ -479,26 +504,26 @@ html_code = f"""
   }}
 
   .dsp-box {{
-    background: rgba(16, 22, 52, 0.85);
-    border: 1px solid rgba(0, 217, 255, 0.3);
+    background: rgba(14, 20, 46, 0.45);
+    border: 1px solid rgba(0, 217, 255, 0.35);
     border-radius: 12px;
-    padding: 8px 10px;
+    padding: 7px 9px;
     text-align: center;
   }}
 
-  .dsp-label {{ font-size: 0.74rem; color: #cbd5e1; }}
+  .dsp-label {{ font-size: 0.72rem; color: #e2e8f0; }}
   .dsp-val {{
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: var(--neon-gold);
-    margin: 2px 0 6px;
+    margin: 2px 0 5px;
   }}
 
   input[type="range"] {{
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 6px;
+    height: 5px;
     border-radius: 999px;
     background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple), var(--neon-red));
     outline: none;
@@ -507,8 +532,8 @@ html_code = f"""
 
   input[type="range"]::-webkit-slider-thumb {{
     -webkit-appearance: none;
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     background: var(--neon-white);
     border: 2px solid var(--neon-gold);
@@ -524,12 +549,12 @@ html_code = f"""
   }}
 
   .mega-btn {{
-    padding: 5px 12px;
+    padding: 5px 11px;
     border-radius: 9px;
     border: 1px solid var(--neon-red);
-    background: rgba(255, 42, 95, 0.22);
+    background: rgba(255, 42, 95, 0.28);
     color: #fff;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     font-weight: 700;
     cursor: pointer;
   }}
@@ -547,22 +572,22 @@ html_code = f"""
 
   .gh-input {{
     flex: 1;
-    padding: 8px 12px;
+    padding: 7px 11px;
     border-radius: 10px;
     border: 1px solid var(--neon-blue);
-    background: rgba(6, 10, 26, 0.9);
+    background: rgba(6, 10, 26, 0.55);
     color: #fff;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-family: 'Prompt', sans-serif;
   }}
 
   .neon-action-btn {{
-    padding: 8px 14px;
+    padding: 7px 13px;
     border-radius: 10px;
     border: 1px solid var(--neon-gold);
-    background: linear-gradient(135deg, var(--neon-purple), var(--neon-blue));
+    background: linear-gradient(135deg, rgba(176, 38, 255, 0.7), rgba(0, 217, 255, 0.7));
     color: #fff;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -572,7 +597,7 @@ html_code = f"""
     display: flex;
     flex-direction: column;
     gap: 6px;
-    max-height: 210px;
+    max-height: 200px;
     overflow-y: auto;
   }}
 
@@ -580,17 +605,17 @@ html_code = f"""
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 12px;
+    padding: 7px 11px;
     border-radius: 10px;
-    background: rgba(18, 24, 58, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(16, 22, 52, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     cursor: pointer;
     transition: 0.16s;
   }}
 
   .track-row:hover, .track-row.active {{
     border-color: var(--neon-blue);
-    background: rgba(0, 217, 255, 0.16);
+    background: rgba(0, 217, 255, 0.22);
     box-shadow: 0 0 12px rgba(0, 217, 255, 0.25);
   }}
 
@@ -598,23 +623,25 @@ html_code = f"""
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 8px 16px;
-    border-radius: 18px;
-    background: var(--glass);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(176, 38, 255, 0.55);
-    box-shadow: 0 0 24px rgba(0, 217, 255, 0.28);
+    gap: 10px;
+    padding: 7px 12px;
+    border-radius: 16px;
+    background: var(--deck-glass);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(176, 38, 255, 0.52);
+    box-shadow: 0 0 20px rgba(0, 217, 255, 0.25);
+    min-width: 0;
   }}
 
   .now-info {{
-    min-width: 130px;
-    max-width: 220px;
+    min-width: 82px;
+    max-width: 170px;
     overflow: hidden;
+    flex-shrink: 1;
   }}
 
   .now-title {{
-    font-size: 0.88rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--neon-white);
     white-space: nowrap;
@@ -623,7 +650,7 @@ html_code = f"""
   }}
 
   .now-sub {{
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     color: var(--neon-blue);
     white-space: nowrap;
     overflow: hidden;
@@ -634,62 +661,65 @@ html_code = f"""
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-width: 460px;
+    gap: 3px;
+    max-width: 440px;
+    min-width: 120px;
   }}
 
   .ctrl-btns {{
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 10px;
   }}
 
   .round-btn {{
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     border: 1px solid var(--neon-blue);
-    background: rgba(15, 22, 52, 0.9);
+    background: rgba(12, 18, 44, 0.55);
     color: #fff;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
+    flex-shrink: 0;
   }}
 
   .round-btn:hover {{
-    transform: scale(1.1);
+    transform: scale(1.08);
     box-shadow: 0 0 12px var(--neon-blue);
   }}
 
   .play-main-btn {{
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     border: 2px solid var(--neon-gold);
-    background: linear-gradient(135deg, var(--neon-red), var(--neon-purple), var(--neon-blue));
-    font-size: 1.15rem;
-    box-shadow: 0 0 16px rgba(255, 42, 95, 0.65);
+    background: linear-gradient(135deg, rgba(255, 42, 95, 0.85), rgba(176, 38, 255, 0.85), rgba(0, 217, 255, 0.85));
+    font-size: 1.05rem;
+    box-shadow: 0 0 14px rgba(255, 42, 95, 0.6);
   }}
 
   .seek-line {{
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.68rem;
-    color: #cbd5e1;
+    font-size: 0.65rem;
+    color: #e2e8f0;
   }}
 
   .vol-box {{
     display: flex;
     align-items: center;
-    gap: 6px;
-    width: 110px;
-    font-size: 0.72rem;
+    gap: 5px;
+    width: 84px;
+    font-size: 0.68rem;
     color: var(--neon-gold);
+    flex-shrink: 0;
   }}
 </style>
 </head>
@@ -698,8 +728,7 @@ html_code = f"""
 <canvas id="space-canvas"></canvas>
 <div id="logo-backdrop"></div>
 
-<div class="screen-root">
-  <!-- แถบหัวข้อด้านบน -->
+<div class="screen-root" id="screen-root">
   <div class="top-header">
     <div class="title-group">
       <div class="mini-logo-slot" id="header-logo-slot"></div>
@@ -710,10 +739,10 @@ html_code = f"""
       <button class="topic-btn" id="tab-playlist" onclick="toggleDrawer('playlist')">🎵 เพลย์ลิสต์</button>
       <button class="topic-btn" id="tab-dsp" onclick="toggleDrawer('dsp')">🎛️ เอฟเฟกต์เสียง</button>
       <button class="topic-btn" id="tab-logo" onclick="toggleDrawer('logo')">🪐 โลโก้ & สี</button>
+      <button class="topic-btn fs-btn" id="btn-fullscreen" onclick="toggleFullscreen()">⛶ เต็มจอ</button>
     </div>
   </div>
 
-  <!-- พื้นที่กลางหน้าจอ: โลโก้บนเครื่องเล่น + กราฟเสียงเด้งต่างระดับ -->
   <div class="center-stage">
     <div class="deck-logo-card">
       <div class="deck-logo-ring" id="deck-logo-ring">
@@ -732,7 +761,6 @@ html_code = f"""
     </div>
   </div>
 
-  <!-- แถบควบคุมเครื่องเล่นด้านล่างสุด -->
   <div class="dock-bar">
     <div class="now-info">
       <div class="now-title" id="current-title">Cosmic Synth Demo</div>
@@ -759,7 +787,6 @@ html_code = f"""
   </div>
 </div>
 
-<!-- หัวข้อเด้งขยาย: 1. เพลย์ลิสต์ & หน้าหลัก.py -->
 <div class="pop-drawer" id="drawer-playlist">
   <div class="drawer-head">
     <div class="drawer-title">🎵 เพลย์ลิสต์ & ดึงเพลงจาก หน้าหลัก.py</div>
@@ -780,7 +807,6 @@ html_code = f"""
   <div class="playlist-list" id="playlist-container"></div>
 </div>
 
-<!-- หัวข้อเด้งขยาย: 2. เอฟเฟกต์เสียง DSP -->
 <div class="pop-drawer" id="drawer-dsp">
   <div class="drawer-head">
     <div class="drawer-title">🎛️ เอฟเฟกต์เครื่องเสียง & อีควอไลเซอร์</div>
@@ -827,7 +853,6 @@ html_code = f"""
   </div>
 </div>
 
-<!-- หัวข้อเด้งขยาย: 3. โลโก้ & ความโปร่งแสง -->
 <div class="pop-drawer" id="drawer-logo">
   <div class="drawer-head">
     <div class="drawer-title">🪐 ตั้งค่าโลโก้ logo1.png & พื้นหลังอวกาศ</div>
@@ -836,7 +861,7 @@ html_code = f"""
   <div style="display:flex; flex-direction:column; gap:12px;">
     <div style="display:flex; align-items:center; gap:12px;">
       <span style="font-size:0.84rem; min-width:130px;">ความโปร่งแสงฉากหลัง:</span>
-      <input type="range" id="logo-opacity" min="0.05" max="0.85" step="0.02" value="0.24">
+      <input type="range" id="logo-opacity" min="0.05" max="0.85" step="0.02" value="0.30">
     </div>
     <div>
       <label class="mini-chip" style="padding:7px 14px;">
@@ -848,6 +873,7 @@ html_code = f"""
 </div>
 
 <audio id="audio-el" crossorigin="anonymous"></audio>
+
 <script>
   const INITIAL_LOGO = {logo_json};
   const INITIAL_TRACKS = {tracks_json};
@@ -895,6 +921,35 @@ html_code = f"""
     }}
   }});
 
+  // ปุ่มขยายเต็มจอ (รองรับทั้งระดับ iframe และหน้าต่างเบราว์เซอร์)
+  let pseudoFullscreen = false;
+  function toggleFullscreen() {{
+    const btn = document.getElementById('btn-fullscreen');
+    const doc = window.top ? window.top.document : document;
+    const targetEl = window.top ? window.top.document.documentElement : document.documentElement;
+
+    if (!doc.fullscreenElement && !doc.webkitFullscreenElement && !pseudoFullscreen) {{
+      const req = targetEl.requestFullscreen || targetEl.webkitRequestFullscreen || document.documentElement.requestFullscreen;
+      if (req) {{
+        Promise.resolve(req.call(targetEl)).catch(() => {{
+          pseudoFullscreen = true;
+          btn.textContent = '↙ ย่อจอ';
+        }});
+      }} else {{
+        pseudoFullscreen = true;
+        btn.textContent = '↙ ย่อจอ';
+      }}
+      btn.textContent = '↙ ย่อจอ';
+    }} else {{
+      const exitFn = doc.exitFullscreen || doc.webkitExitFullscreen || document.exitFullscreen;
+      if (exitFn && (doc.fullscreenElement || doc.webkitFullscreenElement)) {{
+        Promise.resolve(exitFn.call(doc)).catch(() => {{}});
+      }}
+      pseudoFullscreen = false;
+      btn.textContent = '⛶ เต็มจอ';
+    }}
+  }}
+
   // เมนูหัวข้อแบบกดแล้วเด้งขยาย
   let activeDrawer = null;
   function toggleDrawer(name) {{
@@ -924,12 +979,12 @@ html_code = f"""
   function resizeSpace() {{
     spaceCanvas.width = window.innerWidth;
     spaceCanvas.height = window.innerHeight;
-    stars = Array.from({{ length: 135 }}, () => ({{
+    stars = Array.from({{ length: 145 }}, () => ({{
       x: Math.random() * spaceCanvas.width,
       y: Math.random() * spaceCanvas.height,
-      r: Math.random() * 2.1 + 0.7,
-      vx: (Math.random() - 0.5) * 0.42,
-      vy: (Math.random() - 0.5) * 0.42,
+      r: Math.random() * 2.2 + 0.8,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: (Math.random() - 0.5) * 0.45,
       twinkle: Math.random() * Math.PI * 2,
       speedTwinkle: 0.025 + Math.random() * 0.045,
       hue: [345, 192, 278, 48][Math.floor(Math.random() * 4)]
@@ -942,17 +997,18 @@ html_code = f"""
     shootingStars.push({{
       x: Math.random() * spaceCanvas.width * 0.85,
       y: Math.random() * spaceCanvas.height * 0.45,
-      len: 100 + Math.random() * 90,
+      len: 105 + Math.random() * 90,
       speed: 11 + Math.random() * 8,
       alpha: 1
     }});
   }}
   setInterval(() => {{
-    if (Math.random() < 0.7) spawnShootingStar();
-  }}, 2300);
+    if (Math.random() < 0.72) spawnShootingStar();
+  }}, 2100);
 
   function renderSpace() {{
-    sCtx.fillStyle = 'rgba(5, 7, 20, 0.42)';
+    sCtx.clearRect(0, 0, spaceCanvas.width, spaceCanvas.height);
+    sCtx.fillStyle = 'rgba(4, 6, 18, 0.78)';
     sCtx.fillRect(0, 0, spaceCanvas.width, spaceCanvas.height);
 
     const speedBoost = 1 + bassEnergy * 3.4;
@@ -968,12 +1024,12 @@ html_code = f"""
       if (st.y < 0) st.y = spaceCanvas.height;
       if (st.y > spaceCanvas.height) st.y = 0;
 
-      const alpha = 0.3 + 0.7 * Math.abs(Math.sin(st.twinkle));
+      const alpha = 0.35 + 0.65 * Math.abs(Math.sin(st.twinkle));
       const radius = st.r * (1 + bassEnergy * 0.85);
 
       sCtx.beginPath();
       sCtx.arc(st.x, st.y, radius, 0, Math.PI * 2);
-      sCtx.fillStyle = `hsla(${{st.hue}}, 100%, 72%, ${{alpha}})`;
+      sCtx.fillStyle = `hsla(${{st.hue}}, 100%, 74%, ${{alpha}})`;
       sCtx.fill();
 
       for (let j = i + 1; j < stars.length; j++) {{
@@ -981,13 +1037,13 @@ html_code = f"""
         const dx = st.x - st2.x;
         const dy = st.y - st2.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 118) {{
+        if (dist < 120) {{
           sCtx.beginPath();
           sCtx.moveTo(st.x, st.y);
           sCtx.lineTo(st2.x, st2.y);
-          const lineAlpha = (1 - dist / 118) * (0.22 + bassEnergy * 0.38);
+          const lineAlpha = (1 - dist / 120) * (0.28 + bassEnergy * 0.38);
           sCtx.strokeStyle = `rgba(0, 217, 255, ${{lineAlpha}})`;
-          sCtx.lineWidth = 0.85;
+          sCtx.lineWidth = 0.9;
           sCtx.stroke();
         }}
       }}
@@ -1003,7 +1059,7 @@ html_code = f"""
       const tailY = ss.y - ss.len * 0.55;
       const sGrad = sCtx.createLinearGradient(ss.x, ss.y, tailX, tailY);
       sGrad.addColorStop(0, `rgba(255, 255, 255, ${{ss.alpha}})`);
-      sGrad.addColorStop(0.5, `rgba(255, 208, 0, ${{ss.alpha * 0.7}})`);
+      sGrad.addColorStop(0.5, `rgba(255, 208, 0, ${{ss.alpha * 0.75}})`);
       sGrad.addColorStop(1, 'rgba(255, 42, 95, 0)');
 
       sCtx.beginPath();
@@ -1166,7 +1222,7 @@ html_code = f"""
     isSynthMode = false;
   }}
 
-  // กราฟเสียง Spectrum Analyzer เด้งต่างระดับชัดๆ โทน แดง-น้ำเงิน-ม่วง-ขาว-ทอง
+  // กราฟเสียง Spectrum Analyzer เด้งต่างระดับชัดๆ (พื้นหลังโปร่งใสเห็นอวกาศด้านหลัง)
   const specCanvas = document.getElementById('spectrum-canvas');
   const ctx = specCanvas.getContext('2d');
   let vizMode = 'bars';
@@ -1180,7 +1236,7 @@ html_code = f"""
 
   function renderSpectrum() {{
     const rect = specCanvas.parentElement.getBoundingClientRect();
-    if (specCanvas.width !== rect.width || specCanvas.height !== rect.height) {{
+    if (rect.width > 0 && rect.height > 0 && (specCanvas.width !== rect.width || specCanvas.height !== rect.height)) {{
       specCanvas.width = rect.width;
       specCanvas.height = rect.height;
     }}
@@ -1203,19 +1259,19 @@ html_code = f"""
     for (let i = 0; i < 6; i++) bassSum += freqData[i];
     bassEnergy = bassSum / (6 * 255);
 
-    const barCount = 48;
-    const gap = 5;
-    const barWidth = Math.max(4, (W - gap * (barCount + 1)) / barCount);
+    const barCount = Math.max(24, Math.min(48, Math.floor(W / 12)));
+    const gap = 4;
+    const barWidth = Math.max(3, (W - gap * (barCount + 1)) / barCount);
 
     if (vizMode === 'bars') {{
       for (let i = 0; i < barCount; i++) {{
-        const stairBoost = (i % 2 === 0 ? 1.12 : 0.88);
+        const stairBoost = (i % 2 === 0 ? 1.14 : 0.86);
         const val = Math.min(1, (freqData[i] / 255) * stairBoost);
-        const barH = Math.max(8, val * (H - 42));
+        const barH = Math.max(8, val * (H - 36));
         const x = gap + i * (barWidth + gap);
-        const y = H - barH - 20;
+        const y = H - barH - 16;
 
-        const grad = ctx.createLinearGradient(0, H - 20, 0, y);
+        const grad = ctx.createLinearGradient(0, H - 16, 0, y);
         grad.addColorStop(0.0, '#00d9ff');
         grad.addColorStop(0.35, '#b026ff');
         grad.addColorStop(0.72, '#ff2a5f');
@@ -1227,7 +1283,7 @@ html_code = f"""
 
         const segH = 5;
         const segGap = 2.5;
-        for (let sy = H - 20; sy > y; sy -= (segH + segGap)) {{
+        for (let sy = H - 16; sy > y; sy -= (segH + segGap)) {{
           ctx.fillRect(x, sy - segH, barWidth, segH);
         }}
 
@@ -1237,7 +1293,7 @@ html_code = f"""
         ctx.shadowBlur = 6;
         ctx.shadowColor = '#ffffff';
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x, H - peakCaps[i] - 25, barWidth, 3);
+        ctx.fillRect(x, H - peakCaps[i] - 21, barWidth, 3);
       }}
       ctx.shadowBlur = 0;
     }} else if (vizMode === 'mirror') {{
@@ -1260,7 +1316,7 @@ html_code = f"""
       for (let i = 0; i < barCount; i++) {{
         const val = freqData[i] / 255;
         const x = (i / (barCount - 1)) * W;
-        const y = H - 24 - val * (H - 54);
+        const y = H - 20 - val * (H - 46);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }}
@@ -1380,7 +1436,7 @@ html_code = f"""
       row.innerHTML = `
         <div style="overflow:hidden; padding-right:8px;">
           <div style="font-size:0.84rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${{idx + 1}}. ${{tr.title}}</div>
-          <div style="font-size:0.72rem; color:#94a3b8;">${{tr.artist}}</div>
+          <div style="font-size:0.72rem; color:#cbd5e1;">${{tr.artist}}</div>
         </div>
         <span style="color:var(--neon-gold);">${{idx === currentIndex && isPlaying ? '🔊' : '▶'}}</span>
       `;
