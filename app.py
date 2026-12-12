@@ -9,30 +9,40 @@ import urllib.parse
 import requests
 
 st.set_page_config(
-    page_title="Cosmic Deck Audio Player",
-    page_icon="🪐",
+    page_title="Ta101อยู่นิ้งๆไม่เจ็บตัว",
+    page_icon="⚡",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-# ซ่อนขอบและเมนูมาตรฐานของ Streamlit เพื่อให้แสดงผลเต็มหน้าจอเหมือนแอปเครื่องเสียงจริง
 st.markdown("""
 <style>
     #MainMenu {visibility: hidden;}
     header {visibility: hidden;}
     footer {visibility: hidden;}
+    html, body, .stApp {
+        overflow: hidden !important;
+        height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #050714 !important;
+    }
     .block-container {
         padding: 0 !important;
+        margin: 0 !important;
         max-width: 100% !important;
+        height: 100vh !important;
+        overflow: hidden !important;
     }
     iframe {
         display: block;
         border: none;
+        width: 100vw !important;
+        height: 100vh !important;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# 1. โหลดไฟล์ logo1.png จากโฟลเดอร์เดียวกับ app.py แปลงเป็น Base64
 def get_logo_data_uri(filename="logo1.png"):
     if os.path.exists(filename):
         with open(filename, "rb") as f:
@@ -40,13 +50,10 @@ def get_logo_data_uri(filename="logo1.png"):
             return f"data:image/png;base64,{b64}"
     return ""
 
-# 2. ฟังก์ชันสกัดรายชื่อเพลงและลิงก์เสียงจากโค้ด Python (หน้าหลัก.py)
 def parse_python_tracks(code_text, raw_base_url=""):
     tracks = []
     if not code_text:
         return tracks
-
-    # วิธีที่ 1: ลองอ่านตัวแปร list/dict จาก AST ของ Python โดยตรง
     try:
         tree = ast.parse(code_text)
         for node in ast.walk(tree):
@@ -72,7 +79,6 @@ def parse_python_tracks(code_text, raw_base_url=""):
     except Exception:
         pass
 
-    # วิธีที่ 2: ใช้ Regex ค้นหา URL หรือไฟล์เสียงทั้งหมดใน หน้าหลัก.py เผื่อกรณีโค้ดมีฟังก์ชันซับซ้อน
     if not tracks:
         patterns = [
             r'["\'](https?://[^"\']+\.(?:mp3|wav|ogg|m4a|flac)(?:\?[^"\']*)?)["\']',
@@ -87,7 +93,6 @@ def parse_python_tracks(code_text, raw_base_url=""):
                     name = urllib.parse.unquote(os.path.basename(u.split("?")[0]))
                     tracks.append({"title": name, "artist": "หน้าหลัก.py", "url": u})
 
-    # แปลง Relative Path ให้เป็น GitHub Raw URL อัตโนมัติถ้าดึงมาจาก GitHub
     normalized = []
     for t in tracks:
         u = t["url"]
@@ -97,12 +102,9 @@ def parse_python_tracks(code_text, raw_base_url=""):
         normalized.append({"title": t["title"], "artist": t["artist"], "url": u})
     return normalized
 
-# 3. โหลดเพลงจากไฟล์ หน้าหลัก.py ในเครื่อง (บน GitHub Repo) หรือจาก GitHub URL
 def load_initial_tracks():
     local_file = "หน้าหลัก.py"
-    # ตรวจสอบ Environment Variable เผื่อผู้ใช้ตั้งค่า GITHUB_PY_URL ใน Streamlit Secrets
     gh_url = st.secrets.get("GITHUB_PY_URL", "") if hasattr(st, "secrets") else ""
-
     if gh_url:
         raw_url = gh_url.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/")
         try:
@@ -112,11 +114,9 @@ def load_initial_tracks():
                 return parse_python_tracks(r.text, base), raw_url
         except Exception:
             pass
-
     if os.path.exists(local_file):
         with open(local_file, "r", encoding="utf-8", errors="ignore") as f:
             return parse_python_tracks(f.read()), "Local: หน้าหลัก.py"
-
     return [], ""
 
 logo_uri = get_logo_data_uri("logo1.png")
@@ -126,7 +126,6 @@ logo_json = json.dumps(logo_uri)
 tracks_json = json.dumps(initial_tracks, ensure_ascii=False)
 source_json = json.dumps(source_info, ensure_ascii=False)
 
-# 4. โค้ด UI + Web Audio DSP + Canvas Space & Spectrum Analyzer
 html_code = f"""
 <!DOCTYPE html>
 <html lang="th">
@@ -134,31 +133,28 @@ html_code = f"""
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Prompt:wght@300;400;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Prompt:wght@300;400;600;700&display=swap');
 
   :root {{
-    --bg-deep: #04060e;
-    --panel-bg: rgba(10, 16, 36, 0.72);
-    --border-glow: rgba(56, 189, 248, 0.35);
-    --cyan: #38bdf8;
-    --purple: #a855f7;
-    --pink: #ec4899;
-    --emerald: #10b981;
-    --text-main: #f1f5f9;
-    --text-dim: #94a3b8;
+    --neon-red: #ff2a5f;
+    --neon-blue: #00d9ff;
+    --neon-purple: #b026ff;
+    --neon-white: #ffffff;
+    --neon-gold: #ffd000;
+    --glass: rgba(10, 14, 34, 0.72);
   }}
 
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{
-    background: var(--bg-deep);
-    color: var(--text-main);
+  * {{ box-sizing: border-box; margin: 0; padding: 0; user-select: none; }}
+
+  html, body {{
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #050714;
+    color: var(--neon-white);
     font-family: 'Prompt', sans-serif;
-    min-height: 100vh;
-    overflow-x: hidden;
-    position: relative;
   }}
 
-  /* Canvas อวกาศและกลุ่มดาววิ้งผ่าน */
   #space-canvas {{
     position: fixed;
     inset: 0;
@@ -168,136 +164,222 @@ html_code = f"""
     pointer-events: none;
   }}
 
-  /* พื้นหลัง logo1.png แบบโปร่งแสงเต้นตามจังหวะ */
   #logo-backdrop {{
     position: fixed;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%) scale(1);
-    width: min(65vw, 520px);
-    height: min(65vw, 520px);
+    width: min(56vw, 440px);
+    height: min(56vw, 440px);
     z-index: 1;
     pointer-events: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    opacity: 0.28;
-    transition: opacity 0.15s ease;
-    filter: drop-shadow(0 0 35px rgba(56, 189, 248, 0.45));
+    opacity: 0.24;
+    filter: drop-shadow(0 0 28px rgba(0, 217, 255, 0.55)) drop-shadow(0 0 42px rgba(176, 38, 255, 0.4));
   }}
 
-  #logo-backdrop img {{
+  #logo-backdrop img, #logo-backdrop svg {{
     width: 100%;
     height: 100%;
     object-fit: contain;
     border-radius: 50%;
   }}
 
-  .app-shell {{
+  .screen-root {{
     position: relative;
     z-index: 2;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 18px 20px 32px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    width: 100vw;
+    height: 100vh;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 10px;
+    overflow: hidden;
   }}
 
-  /* Header Bar */
-  .top-bar {{
+  .top-header {{
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    background: var(--panel-bg);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border-glow);
+    gap: 10px;
+    padding: 8px 16px;
     border-radius: 16px;
-    padding: 12px 20px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(0, 217, 255, 0.45);
+    box-shadow: 0 0 20px rgba(176, 38, 255, 0.25);
   }}
 
-  .brand {{
+  .title-group {{
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    min-width: 0;
   }}
 
-  .brand-badge {{
+  .mini-logo-slot {{
     width: 38px;
     height: 38px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    border-radius: 50%;
+    border: 2px solid var(--neon-gold);
+    box-shadow: 0 0 12px var(--neon-gold), 0 0 20px var(--neon-purple);
+    overflow: hidden;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: 'Orbitron', sans-serif;
-    font-weight: 900;
-    font-size: 16px;
-    color: #fff;
-    box-shadow: 0 0 16px rgba(168, 85, 247, 0.5);
+    background: rgba(0, 0, 0, 0.6);
   }}
 
-  .brand h1 {{
-    font-family: 'Orbitron', sans-serif;
-    font-size: 1.15rem;
-    letter-spacing: 1.5px;
-    background: linear-gradient(90deg, #38bdf8, #c084fc, #f472b6);
+  .mini-logo-slot img, .mini-logo-slot svg {{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }}
+
+  .app-title {{
+    font-size: clamp(0.95rem, 2vw, 1.35rem);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: linear-gradient(90deg, #ffffff 0%, #00d9ff 28%, #b026ff 55%, #ff2a5f 78%, #ffd000 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 10px rgba(0, 217, 255, 0.45));
   }}
 
-  .logo-controls {{
+  .topic-nav {{
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    flex-shrink: 0;
+  }}
+
+  .topic-btn {{
+    position: relative;
+    padding: 7px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(15, 20, 48, 0.85);
+    color: var(--neon-white);
+    font-family: 'Prompt', sans-serif;
     font-size: 0.82rem;
-    color: var(--text-dim);
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, border-color 0.22s ease;
   }}
 
-  /* Grid หลัก */
-  .main-grid {{
-    display: grid;
-    grid-template-columns: 1.45fr 1fr;
-    gap: 16px;
+  .topic-btn:hover {{
+    transform: translateY(-2px) scale(1.05);
+    border-color: var(--neon-blue);
+    box-shadow: 0 0 14px rgba(0, 217, 255, 0.55);
   }}
 
-  @media (max-width: 920px) {{
-    .main-grid {{ grid-template-columns: 1fr; }}
+  .topic-btn.active {{
+    transform: scale(1.06);
+    border-color: var(--neon-gold);
+    background: linear-gradient(135deg, rgba(255, 42, 95, 0.35), rgba(176, 38, 255, 0.4), rgba(0, 217, 255, 0.35));
+    box-shadow: 0 0 16px rgba(255, 208, 0, 0.55), 0 0 24px rgba(176, 38, 255, 0.45);
   }}
 
-  .card {{
-    background: var(--panel-bg);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border-glow);
-    border-radius: 18px;
-    padding: 18px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  }}
-
-  .card-title {{
-    font-family: 'Orbitron', sans-serif;
-    font-size: 0.85rem;
-    letter-spacing: 1px;
-    color: var(--cyan);
-    margin-bottom: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }}
-
-  /* จอกราฟเสียง Spectrum Analyzer */
-  .visualizer-wrap {{
+  .center-stage {{
     position: relative;
     width: 100%;
-    height: 250px;
-    border-radius: 14px;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 14px;
+    align-items: center;
     overflow: hidden;
-    background: rgba(3, 7, 18, 0.78);
-    border: 1px solid rgba(168, 85, 247, 0.35);
-    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.85);
+  }}
+
+  @media (max-width: 760px) {{
+    .center-stage {{
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }}
+    .deck-logo-card {{
+      flex-direction: row !important;
+      height: 76px !important;
+      padding: 8px 14px !important;
+      justify-content: flex-start !important;
+      gap: 14px !important;
+    }}
+    .deck-logo-ring {{
+      width: 56px !important;
+      height: 56px !important;
+    }}
+  }}
+
+  .deck-logo-card {{
+    height: 82%;
+    max-height: 300px;
+    border-radius: 20px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(255, 208, 0, 0.55);
+    box-shadow: 0 0 24px rgba(0, 217, 255, 0.3), inset 0 0 18px rgba(176, 38, 255, 0.25);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+  }}
+
+  .deck-logo-ring {{
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    padding: 4px;
+    background: linear-gradient(135deg, var(--neon-red), var(--neon-purple), var(--neon-blue), var(--neon-gold));
+    box-shadow: 0 0 22px rgba(0, 217, 255, 0.65), 0 0 32px rgba(255, 42, 95, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.08s linear;
+  }}
+
+  .deck-logo-inner {{
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #06091a;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+
+  .deck-logo-inner img, .deck-logo-inner svg {{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }}
+
+  .deck-logo-label {{
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 1px;
+    color: var(--neon-gold);
+    text-shadow: 0 0 8px rgba(255, 208, 0, 0.7);
+  }}
+
+  .spectrum-panel {{
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border-radius: 20px;
+    background: rgba(6, 9, 24, 0.68);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(0, 217, 255, 0.45);
+    box-shadow: 0 0 28px rgba(176, 38, 255, 0.28), inset 0 0 26px rgba(0, 0, 0, 0.75);
+    overflow: hidden;
   }}
 
   #spectrum-canvas {{
@@ -306,69 +388,119 @@ html_code = f"""
     display: block;
   }}
 
-  .viz-modes {{
+  .viz-switch-floating {{
+    position: absolute;
+    top: 10px;
+    right: 12px;
     display: flex;
     gap: 6px;
+    z-index: 3;
   }}
 
-  .chip-btn {{
-    background: rgba(30, 41, 59, 0.8);
-    color: var(--text-dim);
-    border: 1px solid rgba(148, 163, 184, 0.25);
+  .mini-chip {{
     padding: 4px 10px;
-    border-radius: 8px;
-    font-size: 0.75rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(10, 14, 36, 0.82);
+    color: var(--neon-white);
+    font-size: 0.72rem;
     cursor: pointer;
-    transition: all 0.2s;
-    font-family: 'Prompt', sans-serif;
+    transition: 0.18s;
   }}
 
-  .chip-btn.active, .chip-btn:hover {{
-    background: rgba(56, 189, 248, 0.22);
-    color: #fff;
-    border-color: var(--cyan);
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+  .mini-chip.active, .mini-chip:hover {{
+    border-color: var(--neon-red);
+    box-shadow: 0 0 12px rgba(255, 42, 95, 0.65);
+    color: var(--neon-gold);
   }}
 
-  /* Player Transport */
-  .track-now {{
-    margin-top: 14px;
+  .pop-drawer {{
+    position: fixed;
+    left: 50%;
+    bottom: 92px;
+    transform: translate(-50%, 24px) scale(0.86);
+    width: min(92vw, 720px);
+    max-height: 54vh;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    border-radius: 22px;
+    background: rgba(9, 13, 32, 0.92);
+    backdrop-filter: blur(18px);
+    border: 1.5px solid var(--neon-purple);
+    box-shadow: 0 0 35px rgba(176, 38, 255, 0.55), 0 0 55px rgba(0, 217, 255, 0.35);
+    padding: 16px 18px;
+    overflow-y: auto;
+    transition: transform 0.34s cubic-bezier(0.22, 1.38, 0.36, 1), opacity 0.22s ease;
+  }}
+
+  .pop-drawer.open {{
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+    pointer-events: auto;
+  }}
+
+  .drawer-head {{
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   }}
 
-  .track-name {{
-    font-size: 1.05rem;
-    font-weight: 600;
+  .drawer-title {{
+    font-weight: 700;
+    font-size: 0.98rem;
+    background: linear-gradient(90deg, var(--neon-blue), var(--neon-gold), var(--neon-red));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }}
+
+  .close-drawer-btn {{
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--neon-red);
+    background: rgba(255, 42, 95, 0.2);
     color: #fff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 700;
+    cursor: pointer;
   }}
 
-  .track-sub {{
-    font-size: 0.8rem;
-    color: var(--cyan);
-  }}
-
-  .progress-row {{
-    display: flex;
-    align-items: center;
+    .dsp-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 10px;
-    margin: 12px 0;
+  }}
+
+  @media (max-width: 600px) {{
+    .dsp-grid {{ grid-template-columns: repeat(2, 1fr); }}
+  }}
+
+  .dsp-box {{
+    background: rgba(16, 22, 52, 0.85);
+    border: 1px solid rgba(0, 217, 255, 0.3);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }}
+
+  .dsp-label {{ font-size: 0.74rem; color: #cbd5e1; }}
+  .dsp-val {{
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.75rem;
-    color: var(--text-dim);
+    font-size: 0.78rem;
+    color: var(--neon-gold);
+    margin: 2px 0 6px;
   }}
 
   input[type="range"] {{
     -webkit-appearance: none;
     appearance: none;
-    background: rgba(51, 65, 85, 0.8);
+    width: 100%;
     height: 6px;
     border-radius: 999px;
+    background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple), var(--neon-red));
     outline: none;
     cursor: pointer;
   }}
@@ -378,112 +510,36 @@ html_code = f"""
     width: 15px;
     height: 15px;
     border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 10px var(--cyan);
+    background: var(--neon-white);
+    border: 2px solid var(--neon-gold);
+    box-shadow: 0 0 10px var(--neon-gold);
     cursor: pointer;
   }}
 
-  #seek-bar {{ flex: 1; }}
-
-  .transport-buttons {{
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    margin-top: 6px;
-  }}
-
-  .btn-ctrl {{
-    background: rgba(30, 41, 59, 0.85);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #fff;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }}
-
-  .btn-ctrl:hover {{
-    border-color: var(--cyan);
-    transform: translateY(-2px);
-    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
-  }}
-
-  .btn-play {{
-    width: 54px;
-    height: 54px;
-    background: linear-gradient(135deg, var(--cyan), var(--purple));
-    border: none;
-    font-size: 1.25rem;
-    box-shadow: 0 0 20px rgba(168, 85, 247, 0.55);
-  }}
-
-  /* DSP Audio Rack */
-  .dsp-grid {{
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin-top: 10px;
-  }}
-
-  .dsp-box {{
-    background: rgba(15, 23, 42, 0.75);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 12px;
-    padding: 10px;
-    text-align: center;
-  }}
-
-  .dsp-label {{
-    font-size: 0.75rem;
-    color: var(--text-dim);
-    margin-bottom: 4px;
-  }}
-
-  .dsp-val {{
-    font-family: 'Orbitron', sans-serif;
-    font-size: 0.8rem;
-    color: var(--cyan);
-    margin-bottom: 6px;
-  }}
-
-  .dsp-box input[type="range"] {{
-    width: 100%;
-  }}
-
-  .preset-row {{
+  .fx-actions {{
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 12px;
+    margin-top: 10px;
   }}
 
-  .mega-bass-btn {{
-    background: linear-gradient(90deg, #ec4899, #8b5cf6);
+  .mega-btn {{
+    padding: 5px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--neon-red);
+    background: rgba(255, 42, 95, 0.22);
     color: #fff;
-    border: none;
-    padding: 6px 12px;
-    border-radius: 8px;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.76rem;
+    font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
   }}
 
-  .mega-bass-btn.off {{
-    background: rgba(30, 41, 59, 0.85);
-    box-shadow: none;
-    color: var(--text-dim);
-    border: 1px solid rgba(148, 163, 184, 0.25);
+  .mega-btn.on {{
+    background: linear-gradient(90deg, var(--neon-red), var(--neon-purple));
+    box-shadow: 0 0 14px var(--neon-red);
   }}
 
-  /* GitHub & Playlist Panel */
-  .gh-input-group {{
+  .gh-row {{
     display: flex;
     gap: 8px;
     margin-bottom: 10px;
@@ -491,256 +547,340 @@ html_code = f"""
 
   .gh-input {{
     flex: 1;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #fff;
     padding: 8px 12px;
     border-radius: 10px;
+    border: 1px solid var(--neon-blue);
+    background: rgba(6, 10, 26, 0.9);
+    color: #fff;
     font-size: 0.82rem;
     font-family: 'Prompt', sans-serif;
   }}
 
-  .btn-action {{
-    background: linear-gradient(135deg, #0284c7, #7c3aed);
-    color: #fff;
-    border: none;
+  .neon-action-btn {{
     padding: 8px 14px;
     border-radius: 10px;
+    border: 1px solid var(--neon-gold);
+    background: linear-gradient(135deg, var(--neon-purple), var(--neon-blue));
+    color: #fff;
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
   }}
 
-  .playlist-box {{
-    max-height: 290px;
-    overflow-y: auto;
+  .playlist-list {{
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin-top: 8px;
-    padding-right: 4px;
+    max-height: 210px;
+    overflow-y: auto;
   }}
 
-  .track-item {{
+  .track-row {{
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 9px 12px;
+    padding: 8px 12px;
     border-radius: 10px;
-    background: rgba(15, 23, 42, 0.65);
-    border: 1px solid transparent;
+    background: rgba(18, 24, 58, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     cursor: pointer;
-    transition: 0.18s;
+    transition: 0.16s;
   }}
 
-  .track-item:hover {{
-    background: rgba(30, 41, 59, 0.85);
-    border-color: rgba(56, 189, 248, 0.35);
+  .track-row:hover, .track-row.active {{
+    border-color: var(--neon-blue);
+    background: rgba(0, 217, 255, 0.16);
+    box-shadow: 0 0 12px rgba(0, 217, 255, 0.25);
   }}
 
-  .track-item.active {{
-    background: rgba(56, 189, 248, 0.18);
-    border-color: var(--cyan);
+  .dock-bar {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-radius: 18px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(176, 38, 255, 0.55);
+    box-shadow: 0 0 24px rgba(0, 217, 255, 0.28);
   }}
 
-  .track-item-title {{
-    font-size: 0.85rem;
-    font-weight: 500;
+  .now-info {{
+    min-width: 130px;
+    max-width: 220px;
+    overflow: hidden;
   }}
 
-  .track-item-meta {{
+  .now-title {{
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--neon-white);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+
+  .now-sub {{
     font-size: 0.72rem;
-    color: var(--text-dim);
+    color: var(--neon-blue);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }}
 
-  .file-upload-label {{
-    display: inline-block;
-    background: rgba(30, 41, 59, 0.9);
-    border: 1px dashed var(--cyan);
-    color: var(--cyan);
-    padding: 6px 12px;
-    border-radius: 8px;
-    font-size: 0.76rem;
+  .transport-center {{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 460px;
+  }}
+
+  .ctrl-btns {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }}
+
+  .round-btn {{
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--neon-blue);
+    background: rgba(15, 22, 52, 0.9);
+    color: #fff;
+    font-size: 0.95rem;
     cursor: pointer;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }}
+
+  .round-btn:hover {{
+    transform: scale(1.1);
+    box-shadow: 0 0 12px var(--neon-blue);
+  }}
+
+  .play-main-btn {{
+    width: 44px;
+    height: 44px;
+    border: 2px solid var(--neon-gold);
+    background: linear-gradient(135deg, var(--neon-red), var(--neon-purple), var(--neon-blue));
+    font-size: 1.15rem;
+    box-shadow: 0 0 16px rgba(255, 42, 95, 0.65);
+  }}
+
+  .seek-line {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.68rem;
+    color: #cbd5e1;
+  }}
+
+  .vol-box {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 110px;
+    font-size: 0.72rem;
+    color: var(--neon-gold);
   }}
 </style>
 </head>
 <body>
 
 <canvas id="space-canvas"></canvas>
-
-<!-- พื้นหลัง logo1.png โปร่งแสง -->
 <div id="logo-backdrop"></div>
 
-<div class="app-shell">
-  <!-- Header -->
-  <div class="top-bar">
-    <div class="brand">
-      <div class="brand-badge">CD</div>
-      <div>
-        <h1>COSMIC DECK AUDIO</h1>
-        <div style="font-size:0.75rem; color:#94a3b8;">Space Visualizer & GitHub Python Streamer</div>
-      </div>
+<div class="screen-root">
+  <!-- แถบหัวข้อด้านบน -->
+  <div class="top-header">
+    <div class="title-group">
+      <div class="mini-logo-slot" id="header-logo-slot"></div>
+      <div class="app-title">Ta101อยู่นิ้งๆไม่เจ็บตัว</div>
     </div>
-    <div class="logo-controls">
-      <span>ความโปร่งแสงโลโก้:</span>
-      <input type="range" id="logo-opacity" min="0.05" max="0.85" step="0.02" value="0.28" style="width:90px;">
-      <label class="file-upload-label">
-        เปลี่ยน logo1.png
-        <input type="file" id="logo-file-input" accept="image/*" style="display:none;">
-      </label>
+
+    <div class="topic-nav">
+      <button class="topic-btn" id="tab-playlist" onclick="toggleDrawer('playlist')">🎵 เพลย์ลิสต์</button>
+      <button class="topic-btn" id="tab-dsp" onclick="toggleDrawer('dsp')">🎛️ เอฟเฟกต์เสียง</button>
+      <button class="topic-btn" id="tab-logo" onclick="toggleDrawer('logo')">🪐 โลโก้ & สี</button>
     </div>
   </div>
 
-  <!-- Main Workspace -->
-  <div class="main-grid">
-    <!-- Left Column: Spectrum Visualizer + Transport + DSP Effects -->
-    <div style="display:flex; flex-direction:column; gap:16px;">
-      <div class="card">
-        <div class="card-title">
-          <span>SPECTRUM ANALYZER // REAL-TIME FREQUENCY</span>
-          <div class="viz-modes">
-            <button class="chip-btn active" onclick="setVizMode('bars', this)">แท่งต่างระดับ</button>
-            <button class="chip-btn" onclick="setVizMode('mirror', this)">คลื่นสมมาตร</button>
-            <button class="chip-btn" onclick="setVizMode('wave', this)">เส้นพลังงาน</button>
-          </div>
-        </div>
-
-        <div class="visualizer-wrap">
-          <canvas id="spectrum-canvas"></canvas>
-        </div>
-
-        <div class="track-now">
-          <div style="overflow:hidden;">
-            <div class="track-name" id="current-title">Cosmic Synth Demo (กด Play เพื่อทดสอบเสียง)</div>
-            <div class="track-sub" id="current-artist">Built-in Space Synthesizer</div>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:0.75rem; color:#94a3b8;">VOL</span>
-            <input type="range" id="master-vol" min="0" max="1.2" step="0.02" value="0.85" style="width:80px;">
-          </div>
-        </div>
-
-        <div class="progress-row">
-          <span id="time-cur">00:00</span>
-          <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1">
-          <span id="time-dur">00:00</span>
-        </div>
-
-        <div class="transport-buttons">
-          <button class="btn-ctrl" onclick="prevTrack()" title="เพลงก่อนหน้า">⏮</button>
-          <button class="btn-ctrl btn-play" id="btn-play-pause" onclick="togglePlay()" title="เล่น/หยุด">▶</button>
-          <button class="btn-ctrl" onclick="nextTrack()" title="เพลงถัดไป">⏭</button>
-        </div>
+  <!-- พื้นที่กลางหน้าจอ: โลโก้บนเครื่องเล่น + กราฟเสียงเด้งต่างระดับ -->
+  <div class="center-stage">
+    <div class="deck-logo-card">
+      <div class="deck-logo-ring" id="deck-logo-ring">
+        <div class="deck-logo-inner" id="deck-logo-inner"></div>
       </div>
+      <div class="deck-logo-label">LOGO1.PNG DECK</div>
+    </div>
 
-      <!-- DSP Effects Rack -->
-      <div class="card">
-        <div class="card-title">
-          <span>DSP AUDIO EFFECTS RACK</span>
-          <button id="btn-mega-bass" class="mega-bass-btn off" onclick="toggleMegaBass()">🔥 MEGA BASS: OFF</button>
-        </div>
+    <div class="spectrum-panel">
+      <div class="viz-switch-floating">
+        <button class="mini-chip active" onclick="setVizMode('bars', this)">แท่งต่างระดับ</button>
+        <button class="mini-chip" onclick="setVizMode('mirror', this)">คลื่นสมมาตร</button>
+        <button class="mini-chip" onclick="setVizMode('wave', this)">เส้นนีออน</button>
+      </div>
+      <canvas id="spectrum-canvas"></canvas>
+    </div>
+  </div>
 
-        <div class="dsp-grid">
-          <div class="dsp-box">
-            <div class="dsp-label">BASS (60Hz)</div>
-            <div class="dsp-val" id="val-bass">0 dB</div>
-            <input type="range" id="eq-bass" min="-12" max="15" step="1" value="0">
-          </div>
-          <div class="dsp-box">
-            <div class="dsp-label">MID (1kHz)</div>
-            <div class="dsp-val" id="val-mid">0 dB</div>
-            <input type="range" id="eq-mid" min="-12" max="15" step="1" value="0">
-          </div>
-          <div class="dsp-box">
-            <div class="dsp-label">TREBLE (8kHz)</div>
-            <div class="dsp-val" id="val-treble">0 dB</div>
-            <input type="range" id="eq-treble" min="-12" max="15" step="1" value="0">
-          </div>
-          <div class="dsp-box">
-            <div class="dsp-label">ECHO / DELAY</div>
-            <div class="dsp-val" id="val-echo">0%</div>
-            <input type="range" id="fx-echo" min="0" max="0.65" step="0.02" value="0">
-          </div>
-          <div class="dsp-box">
-            <div class="dsp-label">SPACE REVERB</div>
-            <div class="dsp-val" id="val-reverb">15%</div>
-            <input type="range" id="fx-reverb" min="0" max="0.85" step="0.02" value="0.15">
-          </div>
-          <div class="dsp-box">
-            <div class="dsp-label">SPEED / PITCH</div>
-            <div class="dsp-val" id="val-speed">1.00x</div>
-            <input type="range" id="fx-speed" min="0.7" max="1.35" step="0.05" value="1.0">
-          </div>
-        </div>
+  <!-- แถบควบคุมเครื่องเล่นด้านล่างสุด -->
+  <div class="dock-bar">
+    <div class="now-info">
+      <div class="now-title" id="current-title">Cosmic Synth Demo</div>
+      <div class="now-sub" id="current-artist">กด Play เพื่อเริ่มจังหวะ</div>
+    </div>
 
-        <div class="preset-row">
-          <button class="chip-btn" onclick="applyPreset('flat')">Flat</button>
-          <button class="chip-btn" onclick="applyPreset('club')">Club Bass</button>
-          <button class="chip-btn" onclick="applyPreset('space')">Deep Space</button>
-          <button class="chip-btn" onclick="applyPreset('vocal')">Clear Vocal</button>
-          <button class="chip-btn" onclick="applyPreset('nightcore')">Nightcore</button>
-        </div>
+    <div class="transport-center">
+      <div class="ctrl-btns">
+        <button class="round-btn" onclick="prevTrack()">⏮</button>
+        <button class="round-btn play-main-btn" id="btn-play-pause" onclick="togglePlay()">▶</button>
+        <button class="round-btn" onclick="nextTrack()">⏭</button>
+      </div>
+      <div class="seek-line">
+        <span id="time-cur">00:00</span>
+        <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1">
+        <span id="time-dur">00:00</span>
       </div>
     </div>
 
-    <!-- Right Column: GitHub หน้าหลัก.py Loader & Playlist -->
-    <div class="card" style="display:flex; flex-direction:column;">
-      <div class="card-title">
-        <span>GITHUB PLAYLIST // หน้าหลัก.py</span>
-        <span id="source-badge" style="font-size:0.7rem; color:#10b981;">พร้อมใช้งาน</span>
-      </div>
+    <div class="vol-box">
+      <span>VOL</span>
+      <input type="range" id="master-vol" min="0" max="1.2" step="0.02" value="0.85">
+    </div>
+  </div>
+</div>
 
-      <div class="gh-input-group">
-        <input type="text" id="gh-url-input" class="gh-input" placeholder="วางลิงก์ GitHub ไฟล์ หน้าหลัก.py ที่นี่..." />
-        <button class="btn-action" onclick="fetchFromGithubUrl()">ดึงเพลง</button>
-        <button class="btn-action" onclick="fetchFromGithubUrl()">ดึงเพลง</button>
-      </div>
+<!-- หัวข้อเด้งขยาย: 1. เพลย์ลิสต์ & หน้าหลัก.py -->
+<div class="pop-drawer" id="drawer-playlist">
+  <div class="drawer-head">
+    <div class="drawer-title">🎵 เพลย์ลิสต์ & ดึงเพลงจาก หน้าหลัก.py</div>
+    <button class="close-drawer-btn" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="gh-row">
+    <input type="text" id="gh-url-input" class="gh-input" placeholder="วางลิงก์ GitHub ไฟล์ หน้าหลัก.py...">
+    <button class="neon-action-btn" onclick="fetchFromGithubUrl()">ดึงเพลง</button>
+  </div>
+  <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+    <label class="mini-chip" style="padding:6px 12px;">
+      + เลือกไฟล์เพลงจากเครื่อง
+      <input type="file" id="local-audio-input" accept="audio/*" multiple style="display:none;">
+    </label>
+    <button class="mini-chip" style="padding:6px 12px;" onclick="loadBuiltInSynth()">+ เพลงอวกาศทดสอบ</button>
+    <span id="source-badge" style="font-size:0.75rem; color:var(--neon-gold); align-self:center;">พร้อมใช้งาน</span>
+  </div>
+  <div class="playlist-list" id="playlist-container"></div>
+</div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <label class="file-upload-label" style="flex:1; margin-right:6px;">
-          + เพิ่มไฟล์เพลงจากเครื่อง (.mp3 / .wav)
-          <input type="file" id="local-audio-input" accept="audio/*" multiple style="display:none;">
-        </label>
-        <button class="chip-btn" onclick="loadBuiltInSynth()">+ เพลงอวกาศทดสอบ</button>
-      </div>
+<!-- หัวข้อเด้งขยาย: 2. เอฟเฟกต์เสียง DSP -->
+<div class="pop-drawer" id="drawer-dsp">
+  <div class="drawer-head">
+    <div class="drawer-title">🎛️ เอฟเฟกต์เครื่องเสียง & อีควอไลเซอร์</div>
+    <button class="close-drawer-btn" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="dsp-grid">
+    <div class="dsp-box">
+      <div class="dsp-label">BASS (120Hz)</div>
+      <div class="dsp-val" id="val-bass">0 dB</div>
+      <input type="range" id="eq-bass" min="-12" max="15" step="1" value="0">
+    </div>
+    <div class="dsp-box">
+      <div class="dsp-label">MID (1kHz)</div>
+      <div class="dsp-val" id="val-mid">0 dB</div>
+      <input type="range" id="eq-mid" min="-12" max="15" step="1" value="0">
+    </div>
+    <div class="dsp-box">
+      <div class="dsp-label">TREBLE (6.5kHz)</div>
+      <div class="dsp-val" id="val-treble">0 dB</div>
+      <input type="range" id="eq-treble" min="-12" max="15" step="1" value="0">
+    </div>
+    <div class="dsp-box">
+      <div class="dsp-label">ECHO / DELAY</div>
+      <div class="dsp-val" id="val-echo">0%</div>
+      <input type="range" id="fx-echo" min="0" max="0.65" step="0.02" value="0">
+    </div>
+    <div class="dsp-box">
+      <div class="dsp-label">SPACE REVERB</div>
+      <div class="dsp-val" id="val-reverb">15%</div>
+      <input type="range" id="fx-reverb" min="0" max="0.85" step="0.02" value="0.15">
+    </div>
+    <div class="dsp-box">
+      <div class="dsp-label">SPEED / PITCH</div>
+      <div class="dsp-val" id="val-speed">1.00x</div>
+      <input type="range" id="fx-speed" min="0.7" max="1.35" step="0.05" value="1.0">
+    </div>
+  </div>
+  <div class="fx-actions">
+    <button class="mega-btn" id="btn-mega-bass" onclick="toggleMegaBass()">🔥 MEGA BASS: OFF</button>
+    <button class="mini-chip" onclick="applyPreset('flat')">Flat</button>
+    <button class="mini-chip" onclick="applyPreset('club')">Club Bass</button>
+    <button class="mini-chip" onclick="applyPreset('space')">Deep Space</button>
+    <button class="mini-chip" onclick="applyPreset('nightcore')">Nightcore</button>
+  </div>
+</div>
 
-      <div class="playlist-box" id="playlist-container"></div>
+<!-- หัวข้อเด้งขยาย: 3. โลโก้ & ความโปร่งแสง -->
+<div class="pop-drawer" id="drawer-logo">
+  <div class="drawer-head">
+    <div class="drawer-title">🪐 ตั้งค่าโลโก้ logo1.png & พื้นหลังอวกาศ</div>
+    <button class="close-drawer-btn" onclick="closeDrawer()">✕</button>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="font-size:0.84rem; min-width:130px;">ความโปร่งแสงฉากหลัง:</span>
+      <input type="range" id="logo-opacity" min="0.05" max="0.85" step="0.02" value="0.24">
+    </div>
+    <div>
+      <label class="mini-chip" style="padding:7px 14px;">
+        อัปโหลดเปลี่ยนไฟล์โลโก้ใหม่
+        <input type="file" id="logo-file-input" accept="image/*" style="display:none;">
+      </label>
     </div>
   </div>
 </div>
 
 <audio id="audio-el" crossorigin="anonymous"></audio>
-
 <script>
   const INITIAL_LOGO = {logo_json};
   const INITIAL_TRACKS = {tracks_json};
   const SOURCE_INFO = {source_json};
 
-  // ตั้งค่าโลโก้พื้นหลัง logo1.png (หรือโลโก้อวกาศ SVG สำรองหากยังไม่ได้อัปโหลด logo1.png)
   const logoBackdrop = document.getElementById('logo-backdrop');
-  function setLogoImage(src) {{
-    if (src) {{
-      logoBackdrop.innerHTML = `<img src="${{src}}" alt="logo1.png" />`;
-    }} else {{
-      logoBackdrop.innerHTML = `
-        <svg viewBox="0 0 200 200" width="100%" height="100%">
-          <defs>
-            <radialGradient id="planetGrad" cx="35%" cy="35%" r="65%">
-              <stop offset="0%" stop-color="#38bdf8"/>
-              <stop offset="55%" stop-color="#8b5cf6"/>
-              <stop offset="100%" stop-color="#1e1b4b"/>
-            </radialGradient>
-          </defs>
-          <circle cx="100" cy="100" r="52" fill="url(#planetGrad)"/>
-          <ellipse cx="100" cy="100" rx="88" ry="22" fill="none" stroke="#38bdf8" stroke-width="5" transform="rotate(-22 100 100)"/>
-          <text x="100" y="106" text-anchor="middle" fill="#ffffff" font-family="Orbitron, sans-serif" font-weight="900" font-size="18">LOGO 1</text>
-        </svg>`;
-    }}
+  const deckLogoInner = document.getElementById('deck-logo-inner');
+  const headerLogoSlot = document.getElementById('header-logo-slot');
+  const deckLogoRing = document.getElementById('deck-logo-ring');
+
+  function fallbackSvgLogo() {{
+    return `
+      <svg viewBox="0 0 200 200" width="100%" height="100%">
+        <defs>
+          <radialGradient id="taGrad" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#ffd000"/>
+            <stop offset="45%" stop-color="#ff2a5f"/>
+            <stop offset="80%" stop-color="#b026ff"/>
+            <stop offset="100%" stop-color="#00d9ff"/>
+          </radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="78" fill="url(#taGrad)"/>
+        <text x="100" y="108" text-anchor="middle" fill="#ffffff" font-family="Orbitron, sans-serif" font-weight="900" font-size="24">TA101</text>
+      </svg>`;
   }}
-  setLogoImage(INITIAL_LOGO);
+
+  function applyLogoSource(src) {{
+    const content = src ? `<img src="${{src}}" alt="logo1.png" />` : fallbackSvgLogo();
+    logoBackdrop.innerHTML = content;
+    deckLogoInner.innerHTML = content;
+    headerLogoSlot.innerHTML = content;
+  }}
+  applyLogoSource(INITIAL_LOGO);
 
   document.getElementById('logo-opacity').addEventListener('input', (e) => {{
     logoBackdrop.style.opacity = e.target.value;
@@ -750,14 +890,31 @@ html_code = f"""
     const file = e.target.files[0];
     if (file) {{
       const reader = new FileReader();
-      reader.onload = (ev) => setLogoImage(ev.target.result);
+      reader.onload = (ev) => applyLogoSource(ev.target.result);
       reader.readAsDataURL(file);
     }}
   }});
 
-  // ==========================================
-  // 1. ระบบพื้นหลังอวกาศ & กลุ่มดาววิ้งผ่าน (Constellations)
-  // ==========================================
+  // เมนูหัวข้อแบบกดแล้วเด้งขยาย
+  let activeDrawer = null;
+  function toggleDrawer(name) {{
+    const target = document.getElementById('drawer-' + name);
+    const wasOpen = activeDrawer === name;
+    closeDrawer();
+    if (!wasOpen && target) {{
+      target.classList.add('open');
+      document.getElementById('tab-' + name).classList.add('active');
+      activeDrawer = name;
+    }}
+  }}
+
+  function closeDrawer() {{
+    document.querySelectorAll('.pop-drawer').forEach(d => d.classList.remove('open'));
+    document.querySelectorAll('.topic-btn').forEach(b => b.classList.remove('active'));
+    activeDrawer = null;
+  }}
+
+  // พื้นหลังอวกาศ + กลุ่มดาววิ้งผ่าน + ดาวตก
   const spaceCanvas = document.getElementById('space-canvas');
   const sCtx = spaceCanvas.getContext('2d');
   let stars = [];
@@ -767,15 +924,15 @@ html_code = f"""
   function resizeSpace() {{
     spaceCanvas.width = window.innerWidth;
     spaceCanvas.height = window.innerHeight;
-    stars = Array.from({{ length: 130 }}, () => ({{
+    stars = Array.from({{ length: 135 }}, () => ({{
       x: Math.random() * spaceCanvas.width,
       y: Math.random() * spaceCanvas.height,
-      r: Math.random() * 2 + 0.6,
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: (Math.random() - 0.5) * 0.35,
+      r: Math.random() * 2.1 + 0.7,
+      vx: (Math.random() - 0.5) * 0.42,
+      vy: (Math.random() - 0.5) * 0.42,
       twinkle: Math.random() * Math.PI * 2,
-      speedTwinkle: 0.02 + Math.random() * 0.04,
-      hue: Math.random() > 0.5 ? 200 : 275
+      speedTwinkle: 0.025 + Math.random() * 0.045,
+      hue: [345, 192, 278, 48][Math.floor(Math.random() * 4)]
     }}));
   }}
   window.addEventListener('resize', resizeSpace);
@@ -783,72 +940,59 @@ html_code = f"""
 
   function spawnShootingStar() {{
     shootingStars.push({{
-      x: Math.random() * spaceCanvas.width * 0.8,
-      y: Math.random() * spaceCanvas.height * 0.4,
-      len: 90 + Math.random() * 90,
-      speed: 10 + Math.random() * 8,
+      x: Math.random() * spaceCanvas.width * 0.85,
+      y: Math.random() * spaceCanvas.height * 0.45,
+      len: 100 + Math.random() * 90,
+      speed: 11 + Math.random() * 8,
       alpha: 1
     }});
   }}
   setInterval(() => {{
-    if (Math.random() < 0.65) spawnShootingStar();
-  }}, 2600);
+    if (Math.random() < 0.7) spawnShootingStar();
+  }}, 2300);
 
   function renderSpace() {{
-    sCtx.fillStyle = 'rgba(4, 6, 14, 0.45)';
+    sCtx.fillStyle = 'rgba(5, 7, 20, 0.42)';
     sCtx.fillRect(0, 0, spaceCanvas.width, spaceCanvas.height);
 
-    // Nebula glow
-    const grad = sCtx.createRadialGradient(
-      spaceCanvas.width * 0.5, spaceCanvas.height * 0.5, 40,
-      spaceCanvas.width * 0.5, spaceCanvas.height * 0.5, spaceCanvas.width * 0.65
-    );
-    grad.addColorStop(0, `rgba(88, 28, 135, ${{0.14 + bassEnergy * 0.16}})`);
-    grad.addColorStop(0.5, `rgba(14, 116, 144, ${{0.08 + bassEnergy * 0.1}})`);
-    grad.addColorStop(1, 'rgba(4, 6, 14, 0)');
-    sCtx.fillStyle = grad;
-    sCtx.fillRect(0, 0, spaceCanvas.width, spaceCanvas.height);
-
-    const speedBoost = 1 + bassEnergy * 3.2;
+    const speedBoost = 1 + bassEnergy * 3.4;
 
     for (let i = 0; i < stars.length; i++) {{
       const st = stars[i];
       st.x += st.vx * speedBoost;
       st.y += st.vy * speedBoost;
-      st.twinkle += st.speedTwinkle * (1 + bassEnergy * 2);
+      st.twinkle += st.speedTwinkle * (1 + bassEnergy * 2.2);
 
       if (st.x < 0) st.x = spaceCanvas.width;
       if (st.x > spaceCanvas.width) st.x = 0;
       if (st.y < 0) st.y = spaceCanvas.height;
       if (st.y > spaceCanvas.height) st.y = 0;
 
-      const alpha = 0.35 + 0.65 * Math.abs(Math.sin(st.twinkle));
-      const radius = st.r * (1 + bassEnergy * 0.75);
+      const alpha = 0.3 + 0.7 * Math.abs(Math.sin(st.twinkle));
+      const radius = st.r * (1 + bassEnergy * 0.85);
 
       sCtx.beginPath();
       sCtx.arc(st.x, st.y, radius, 0, Math.PI * 2);
-      sCtx.fillStyle = `hsla(${{st.hue}}, 95%, 80%, ${{alpha}})`;
+      sCtx.fillStyle = `hsla(${{st.hue}}, 100%, 72%, ${{alpha}})`;
       sCtx.fill();
 
-      // วาดเส้นเชื่อมกลุ่มดาว (Constellation lines)
       for (let j = i + 1; j < stars.length; j++) {{
         const st2 = stars[j];
         const dx = st.x - st2.x;
         const dy = st.y - st2.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 115) {{
+        if (dist < 118) {{
           sCtx.beginPath();
           sCtx.moveTo(st.x, st.y);
           sCtx.lineTo(st2.x, st2.y);
-          const lineAlpha = (1 - dist / 115) * (0.22 + bassEnergy * 0.35);
-          sCtx.strokeStyle = `rgba(56, 189, 248, ${{lineAlpha}})`;
-          sCtx.lineWidth = 0.8;
+          const lineAlpha = (1 - dist / 118) * (0.22 + bassEnergy * 0.38);
+          sCtx.strokeStyle = `rgba(0, 217, 255, ${{lineAlpha}})`;
+          sCtx.lineWidth = 0.85;
           sCtx.stroke();
         }}
       }}
     }}
 
-    // ดาวตกวิ่งผ่าน
     for (let i = shootingStars.length - 1; i >= 0; i--) {{
       const ss = shootingStars[i];
       ss.x += ss.speed;
@@ -859,39 +1003,33 @@ html_code = f"""
       const tailY = ss.y - ss.len * 0.55;
       const sGrad = sCtx.createLinearGradient(ss.x, ss.y, tailX, tailY);
       sGrad.addColorStop(0, `rgba(255, 255, 255, ${{ss.alpha}})`);
-      sGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      sGrad.addColorStop(0.5, `rgba(255, 208, 0, ${{ss.alpha * 0.7}})`);
+      sGrad.addColorStop(1, 'rgba(255, 42, 95, 0)');
 
       sCtx.beginPath();
       sCtx.moveTo(ss.x, ss.y);
       sCtx.lineTo(tailX, tailY);
       sCtx.strokeStyle = sGrad;
-      sCtx.lineWidth = 2;
+      sCtx.lineWidth = 2.2;
       sCtx.stroke();
 
       if (ss.alpha <= 0) shootingStars.splice(i, 1);
     }}
 
-    // ขยับโลโก้ logo1.png ตามจังหวะเบส
-    const scale = 1 + bassEnergy * 0.14;
-    logoBackdrop.style.transform = `translate(-50%, -50%) scale(${{scale.toFixed(3)}})`;
-    logoBackdrop.style.filter = `drop-shadow(0 0 ${{18 + bassEnergy * 45}}px rgba(56, 189, 248, ${{0.4 + bassEnergy * 0.5}}))`;
+    const bScale = 1 + bassEnergy * 0.14;
+    logoBackdrop.style.transform = `translate(-50%, -50%) scale(${{bScale.toFixed(3)}})`;
+    deckLogoRing.style.transform = `scale(${{(1 + bassEnergy * 0.12).toFixed(3)}})`;
 
     requestAnimationFrame(renderSpace);
   }}
   renderSpace();
 
-  // ==========================================
-  // 2. Web Audio API + DSP Effects + Built-in Synth
-  // ==========================================
+  // Web Audio API + DSP + Built-in Synth
   const audioEl = document.getElementById('audio-el');
   let audioCtx, analyser, sourceNode;
   let bassFilter, midFilter, trebleFilter, masterGain;
-  let delayNode, delayFeedback, delayWet;
-  let convolverNode, reverbWet;
-  let isSynthMode = false;
-  let synthTimer = null;
-  let isPlaying = false;
-  let megaBassOn = false;
+  let delayNode, delayFeedback, delayWet, convolverNode, reverbWet;
+  let isSynthMode = false, synthTimer = null, isPlaying = false, megaBassOn = false;
 
   function initAudioEngine() {{
     if (audioCtx) return;
@@ -900,7 +1038,7 @@ html_code = f"""
 
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.78;
+    analyser.smoothingTimeConstant = 0.74;
 
     bassFilter = audioCtx.createBiquadFilter();
     bassFilter.type = 'lowshelf';
@@ -915,19 +1053,16 @@ html_code = f"""
     trebleFilter.type = 'highshelf';
     trebleFilter.frequency.value = 6500;
 
-    // Echo / Delay
     delayNode = audioCtx.createDelay(1.0);
     delayNode.delayTime.value = 0.28;
     delayFeedback = audioCtx.createGain();
     delayFeedback.gain.value = 0.35;
     delayWet = audioCtx.createGain();
     delayWet.gain.value = 0;
-
     delayNode.connect(delayFeedback);
     delayFeedback.connect(delayNode);
     delayNode.connect(delayWet);
 
-    // Space Reverb (Impulse Response)
     convolverNode = audioCtx.createConvolver();
     const rate = audioCtx.sampleRate;
     const length = rate * 2.2;
@@ -950,19 +1085,15 @@ html_code = f"""
     sourceNode.connect(bassFilter);
     bassFilter.connect(midFilter);
     midFilter.connect(trebleFilter);
-
-    // Dry + Wet Routing
     trebleFilter.connect(masterGain);
     trebleFilter.connect(delayNode);
     trebleFilter.connect(convolverNode);
     delayWet.connect(masterGain);
     reverbWet.connect(masterGain);
-
     masterGain.connect(analyser);
     analyser.connect(audioCtx.destination);
   }}
 
-  // ตัวสังเคราะห์ดนตรีอวกาศสำหรับทดสอบกราฟเสียงทันที
   function startSpaceSynth() {{
     initAudioEngine();
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -978,13 +1109,12 @@ html_code = f"""
       if (!isPlaying || !isSynthMode) return;
       const now = audioCtx.currentTime;
 
-      // Kick Drum ทุกจังหวะ 0, 4, 8, 12
       if (step % 4 === 0) {{
         const kick = audioCtx.createOscillator();
         const kGain = audioCtx.createGain();
         kick.type = 'sine';
-        kick.frequency.setValueAtTime(145, now);
-        kick.frequency.exponentialRampToValueAtTime(36, now + 0.18);
+        kick.frequency.setValueAtTime(150, now);
+        kick.frequency.exponentialRampToValueAtTime(35, now + 0.18);
         kGain.gain.setValueAtTime(0.95, now);
         kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
         kick.connect(kGain);
@@ -993,17 +1123,16 @@ html_code = f"""
         kick.stop(now + 0.25);
       }}
 
-      // Hi-hat จังหวะย่อย
       if (step % 2 === 1) {{
-        const bufferSize = audioCtx.sampleRate * 0.05;
-        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const bufSize = audioCtx.sampleRate * 0.05;
+        const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) d[i] = Math.random() * 2 - 1;
         const noise = audioCtx.createBufferSource();
-        noise.buffer = buffer;
+        noise.buffer = buf;
         const hp = audioCtx.createBiquadFilter();
         hp.type = 'highpass';
-        hp.frequency.value = 7000;
+        hp.frequency.value = 7200;
         const nGain = audioCtx.createGain();
         nGain.gain.setValueAtTime(0.22, now);
         nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
@@ -1013,7 +1142,6 @@ html_code = f"""
         noise.start(now);
       }}
 
-      // Synth Arpeggio
       const osc = audioCtx.createOscillator();
       const oGain = audioCtx.createGain();
       osc.type = step % 3 === 0 ? 'sawtooth' : 'triangle';
@@ -1038,9 +1166,7 @@ html_code = f"""
     isSynthMode = false;
   }}
 
-  // ==========================================
-  // 3. กราฟเสียง Spectrum Analyzer เด้งต่างระดับ
-  // ==========================================
+  // กราฟเสียง Spectrum Analyzer เด้งต่างระดับชัดๆ โทน แดง-น้ำเงิน-ม่วง-ขาว-ทอง
   const specCanvas = document.getElementById('spectrum-canvas');
   const ctx = specCanvas.getContext('2d');
   let vizMode = 'bars';
@@ -1048,7 +1174,7 @@ html_code = f"""
 
   function setVizMode(mode, btn) {{
     vizMode = mode;
-    document.querySelectorAll('.viz-modes .chip-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.viz-switch-floating .mini-chip').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
   }}
 
@@ -1063,80 +1189,69 @@ html_code = f"""
     const H = specCanvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    // เส้นตารางวัดระดับ dB ด้านหลัง
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
-    ctx.lineWidth = 1;
-    for (let y = 25; y < H; y += 35) {{
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }}
-
     let freqData = new Uint8Array(128);
     if (analyser && isPlaying) {{
       analyser.getByteFrequencyData(freqData);
     }} else {{
-      // คลื่นหายใจเบาๆ ตอนพักเพลง
-      const t = Date.now() * 0.003;
+      const t = Date.now() * 0.004;
       for (let i = 0; i < 64; i++) {{
-        freqData[i] = Math.max(6, Math.sin(t + i * 0.25) * 14 + 16);
+        freqData[i] = Math.max(8, Math.abs(Math.sin(t + i * 0.35)) * 42 + 12);
       }}
     }}
 
-    // คำนวณพลังงานย่านเบส (0-6) เพื่อส่งไปขับดวงดาวและโลโก้
     let bassSum = 0;
     for (let i = 0; i < 6; i++) bassSum += freqData[i];
-    bassEnergy = (bassSum / (6 * 255));
+    bassEnergy = bassSum / (6 * 255);
 
-    const barCount = 52;
-    const gap = 4;
-    const barWidth = (W - gap * (barCount + 1)) / barCount;
+    const barCount = 48;
+    const gap = 5;
+    const barWidth = Math.max(4, (W - gap * (barCount + 1)) / barCount);
 
     if (vizMode === 'bars') {{
       for (let i = 0; i < barCount; i++) {{
-        const val = freqData[i] / 255;
-        const barH = Math.max(6, val * (H - 36));
+        const stairBoost = (i % 2 === 0 ? 1.12 : 0.88);
+        const val = Math.min(1, (freqData[i] / 255) * stairBoost);
+        const barH = Math.max(8, val * (H - 42));
         const x = gap + i * (barWidth + gap);
-        const y = H - barH - 18;
+        const y = H - barH - 20;
 
-        // ไล่สีตามระดับความสูง (Cyan -> Purple -> Pink)
-        const grad = ctx.createLinearGradient(0, H, 0, y);
-        grad.addColorStop(0, '#0284c7');
-        grad.addColorStop(0.55, '#a855f7');
-        grad.addColorStop(1, '#f43f5e');
+        const grad = ctx.createLinearGradient(0, H - 20, 0, y);
+        grad.addColorStop(0.0, '#00d9ff');
+        grad.addColorStop(0.35, '#b026ff');
+        grad.addColorStop(0.72, '#ff2a5f');
+        grad.addColorStop(1.0, '#ffd000');
 
         ctx.fillStyle = grad;
-        ctx.shadowColor = val > 0.65 ? '#ec4899' : '#38bdf8';
-        ctx.shadowBlur = val * 16;
+        ctx.shadowColor = val > 0.65 ? '#ffd000' : '#00d9ff';
+        ctx.shadowBlur = 12 * val;
 
-        // วาดแท่งแบบแบ่งปล้อง LED ชัดๆ
-        const segHeight = 5;
-        const segGap = 2;
-        for (let sy = H - 18; sy > y; sy -= (segHeight + segGap)) {{
-          ctx.fillRect(x, sy - segHeight, barWidth, segHeight);
+        const segH = 5;
+        const segGap = 2.5;
+        for (let sy = H - 20; sy > y; sy -= (segH + segGap)) {{
+          ctx.fillRect(x, sy - segH, barWidth, segH);
         }}
 
-        // ขีดยอด Peak Cap ที่ค่อยๆ ร่วงลง
-        if (barH > peakCaps[i]) {{
-          peakCaps[i] = barH;
-        }} else {{
-          peakCaps[i] = Math.max(0, peakCaps[i] - 2.4);
-        }}
-        ctx.shadowBlur = 0;
+        if (barH > peakCaps[i]) peakCaps[i] = barH;
+        else peakCaps[i] = Math.max(0, peakCaps[i] - 2.6);
+
+        ctx.shadowBlur = 6;
+        ctx.shadowColor = '#ffffff';
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x, H - peakCaps[i] - 23, barWidth, 3);
+        ctx.fillRect(x, H - peakCaps[i] - 25, barWidth, 3);
       }}
+      ctx.shadowBlur = 0;
     }} else if (vizMode === 'mirror') {{
       const midY = H / 2;
       for (let i = 0; i < barCount; i++) {{
         const val = freqData[i] / 255;
-        const halfH = Math.max(4, val * (H * 0.44));
+        const halfH = Math.max(5, val * (H * 0.42));
         const x = gap + i * (barWidth + gap);
         const grad = ctx.createLinearGradient(0, midY - halfH, 0, midY + halfH);
-        grad.addColorStop(0, '#f472b6');
-        grad.addColorStop(0.5, '#38bdf8');
-        grad.addColorStop(1, '#a855f7');
+        grad.addColorStop(0, '#ffd000');
+        grad.addColorStop(0.28, '#ff2a5f');
+        grad.addColorStop(0.5, '#ffffff');
+        grad.addColorStop(0.72, '#b026ff');
+        grad.addColorStop(1, '#00d9ff');
         ctx.fillStyle = grad;
         ctx.fillRect(x, midY - halfH, barWidth, halfH * 2);
       }}
@@ -1145,33 +1260,23 @@ html_code = f"""
       for (let i = 0; i < barCount; i++) {{
         const val = freqData[i] / 255;
         const x = (i / (barCount - 1)) * W;
-        const y = H - 24 - val * (H - 50);
+        const y = H - 24 - val * (H - 54);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }}
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = '#ffd000';
       ctx.lineWidth = 3.5;
-      ctx.shadowColor = '#a855f7';
+      ctx.shadowColor = '#ff2a5f';
       ctx.shadowBlur = 14;
       ctx.stroke();
       ctx.shadowBlur = 0;
     }}
 
-    // ป้ายบอกย่านความถี่ด้านล่าง
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
-    ctx.font = '10px Orbitron, sans-serif';
-    ctx.fillText('40Hz SUB', 10, H - 5);
-    ctx.fillText('250Hz BASS', W * 0.24, H - 5);
-    ctx.fillText('1kHz MID', W * 0.50, H - 5);
-    ctx.fillText('8kHz HIGH', W * 0.78, H - 5);
-
     requestAnimationFrame(renderSpectrum);
   }}
   renderSpectrum();
 
-  // ==========================================
-  // 4. เชื่อมต่อปุ่มควบคุม DSP Effects
-  // ==========================================
+  // DSP Controls
   document.getElementById('master-vol').addEventListener('input', (e) => {{
     initAudioEngine();
     masterGain.gain.value = parseFloat(e.target.value);
@@ -1224,11 +1329,11 @@ html_code = f"""
     const btn = document.getElementById('btn-mega-bass');
     const baseBass = parseFloat(document.getElementById('eq-bass').value);
     if (megaBassOn) {{
-      btn.classList.remove('off');
+      btn.classList.add('on');
       btn.textContent = '🔥 MEGA BASS: ON (+8dB)';
       bassFilter.gain.value = baseBass + 8;
     }} else {{
-      btn.classList.add('off');
+      btn.classList.remove('on');
       btn.textContent = '🔥 MEGA BASS: OFF';
       bassFilter.gain.value = baseBass;
     }}
@@ -1240,7 +1345,6 @@ html_code = f"""
       flat:      {{ b: 0, m: 0, t: 0, e: 0, r: 0.15, s: 1.0 }},
       club:      {{ b: 9, m: -2, t: 5, e: 0.12, r: 0.25, s: 1.0 }},
       space:     {{ b: 4, m: 1, t: 6, e: 0.38, r: 0.65, s: 0.95 }},
-      vocal:     {{ b: -3, m: 6, t: 4, e: 0.05, r: 0.15, s: 1.0 }},
       nightcore: {{ b: 4, m: 2, t: 6, e: 0.08, r: 0.20, s: 1.25 }}
     }};
     const p = presets[name];
@@ -1251,17 +1355,14 @@ html_code = f"""
     document.getElementById('fx-echo').value = p.e;
     document.getElementById('fx-reverb').value = p.r;
     document.getElementById('fx-speed').value = p.s;
-
     ['eq-bass', 'eq-mid', 'eq-treble', 'fx-echo', 'fx-reverb', 'fx-speed'].forEach(id => {{
       document.getElementById(id).dispatchEvent(new Event('input'));
     }});
   }}
 
-  // ==========================================
-  // 5. Playlist & GitHub หน้าหลัก.py Parser
-  // ==========================================
+  // Playlist & หน้าหลัก.py
   let playlist = [
-    {{ title: 'Cosmic Synth Demo (ทดสอบกราฟเสียง)', artist: 'Built-in Space Synth', url: '__SYNTH__' }},
+    {{ title: 'Cosmic Synth Demo', artist: 'Ta101 Space Synth', url: '__SYNTH__' }},
     ...INITIAL_TRACKS
   ];
   let currentIndex = 0;
@@ -1274,24 +1375,23 @@ html_code = f"""
     const box = document.getElementById('playlist-container');
     box.innerHTML = '';
     playlist.forEach((tr, idx) => {{
-      const item = document.createElement('div');
-      item.className = 'track-item' + (idx === currentIndex ? ' active' : '');
-      item.innerHTML = `
+      const row = document.createElement('div');
+      row.className = 'track-row' + (idx === currentIndex ? ' active' : '');
+      row.innerHTML = `
         <div style="overflow:hidden; padding-right:8px;">
-          <div class="track-item-title">${{idx + 1}}. ${{tr.title}}</div>
-          <div class="track-item-meta">${{tr.artist}}</div>
+          <div style="font-size:0.84rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${{idx + 1}}. ${{tr.title}}</div>
+          <div style="font-size:0.72rem; color:#94a3b8;">${{tr.artist}}</div>
         </div>
-        <span style="color:var(--cyan); font-size:0.85rem;">${{idx === currentIndex && isPlaying ? '🔊' : '▶'}}</span>
+        <span style="color:var(--neon-gold);">${{idx === currentIndex && isPlaying ? '🔊' : '▶'}}</span>
       `;
-      item.onclick = () => playTrack(idx);
-      box.appendChild(item);
+      row.onclick = () => {{ playTrack(idx); closeDrawer(); }};
+      box.appendChild(row);
     }});
   }}
 
   function playTrack(idx) {{
     initAudioEngine();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-
     currentIndex = idx;
     const track = playlist[idx];
     document.getElementById('current-title').textContent = track.title;
@@ -1308,8 +1408,8 @@ html_code = f"""
         isPlaying = true;
         document.getElementById('btn-play-pause').textContent = '⏸';
         renderPlaylist();
-      }}).catch(err => {{
-        alert('ไม่สามารถเล่นลิงก์นี้ได้ (ตรวจสอบ CORS หรือรูปแบบลิงก์ไฟล์เสียง): ' + track.url);
+      }}).catch(() => {{
+        alert('ไม่สามารถเล่นลิงก์นี้ได้: ' + track.url);
       }});
     }}
     renderPlaylist();
@@ -1318,7 +1418,6 @@ html_code = f"""
   function togglePlay() {{
     initAudioEngine();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-
     const track = playlist[currentIndex];
     if (track.url === '__SYNTH__') {{
       if (isPlaying) {{
@@ -1331,12 +1430,8 @@ html_code = f"""
       renderPlaylist();
       return;
     }}
-
     if (audioEl.paused) {{
-      if (!audioEl.src) {{
-        playTrack(currentIndex);
-        return;
-      }}
+      if (!audioEl.src) {{ playTrack(currentIndex); return; }}
       audioEl.play();
       isPlaying = true;
       document.getElementById('btn-play-pause').textContent = '⏸';
@@ -1348,19 +1443,10 @@ html_code = f"""
     renderPlaylist();
   }}
 
-  function nextTrack() {{
-    const next = (currentIndex + 1) % playlist.length;
-    playTrack(next);
-  }}
-
-  function prevTrack() {{
-    const prev = (currentIndex - 1 + playlist.length) % playlist.length;
-    playTrack(prev);
-  }}
-
+  function nextTrack() {{ playTrack((currentIndex + 1) % playlist.length); }}
+  function prevTrack() {{ playTrack((currentIndex - 1 + playlist.length) % playlist.length); }}
   audioEl.addEventListener('ended', nextTrack);
 
-  // Seek bar & Time formatting
   function fmtTime(sec) {{
     if (!isFinite(sec)) return '00:00';
     const m = Math.floor(sec / 60).toString().padStart(2, '0');
@@ -1382,31 +1468,21 @@ html_code = f"""
     }}
   }});
 
-  // ดึงเพลงจาก GitHub URL (หน้าหลัก.py) แบบสดๆ ในหน้าเว็บ
   async function fetchFromGithubUrl() {{
     const input = document.getElementById('gh-url-input').value.trim();
     if (!input) return;
-
-    const rawUrl = input
-      .replace('github.com', 'raw.githubusercontent.com')
-      .replace('/blob/', '/');
-
+    const rawUrl = input.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
     try {{
       const res = await fetch(rawUrl);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const codeText = await res.text();
       const baseUrl = rawUrl.substring(0, rawUrl.lastIndexOf('/') + 1);
-
       const urlRegex = /["']([^"']+\.(?:mp3|wav|ogg|m4a|flac)(?:\?[^"']*)?)["']/gi;
-      let match;
-      let added = 0;
+      let match, added = 0;
       const seen = new Set(playlist.map(p => p.url));
-
       while ((match = urlRegex.exec(codeText)) !== null) {{
         let u = match[1];
-        if (!u.startsWith('http')) {{
-          u = new URL(u.replace(/^\.\//, ''), baseUrl).href;
-        }}
+        if (!u.startsWith('http')) u = new URL(u.replace(/^\.\//, ''), baseUrl).href;
         if (!seen.has(u)) {{
           seen.add(u);
           const name = decodeURIComponent(u.split('/').pop().split('?')[0]);
@@ -1415,25 +1491,23 @@ html_code = f"""
         }}
       }}
       renderPlaylist();
-      document.getElementById('source-badge').textContent = `ดึงเพิ่มสำเร็จ +${{added}} เพลง`;
+      document.getElementById('source-badge').textContent = `ดึงเพิ่ม +${{added}} เพลง`;
     }} catch (err) {{
-      alert('ไม่สามารถดึงไฟล์จาก GitHub ได้ ตรวจสอบว่าเป็น Public Repo หรือลิงก์ถูกต้อง: ' + err.message);
+      alert('ดึงไฟล์จาก GitHub ไม่สำเร็จ: ' + err.message);
     }}
   }}
 
-  // อัปโหลดไฟล์เพลงจากเครื่อง
   document.getElementById('local-audio-input').addEventListener('change', (e) => {{
-    const files = Array.from(e.target.files);
-    files.forEach(f => {{
-      const blobUrl = URL.createObjectURL(f);
-      playlist.push({{ title: f.name, artist: 'Local Audio File', url: blobUrl }});
+    Array.from(e.target.files).forEach(f => {{
+      playlist.push({{ title: f.name, artist: 'Local File', url: URL.createObjectURL(f) }});
     }});
     renderPlaylist();
   }});
 
   function loadBuiltInSynth() {{
-    playlist.unshift({{ title: 'Cosmic Synth Demo', artist: 'Built-in Space Synth', url: '__SYNTH__' }});
+    playlist.unshift({{ title: 'Cosmic Synth Demo', artist: 'Ta101 Space Synth', url: '__SYNTH__' }});
     playTrack(0);
+    closeDrawer();
   }}
 
   renderPlaylist();
@@ -1442,4 +1516,4 @@ html_code = f"""
 </html>
 """
 
-components.html(html_code, height=860, scrolling=True)
+components.html(html_code, height=820, scrolling=False)
